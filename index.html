@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1b3fa0"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MarketP">
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231b3fa0'/%3E%3Ctext x='32' y='46' font-size='40' font-weight='bold' fill='%23d4a017' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E">
+<title>SinAb & VbS MarketP</title>
+<style>
+:root{--b:#1b3fa0;--o:#d4a017;--w:#fff;--g:#f2f4f9;--t:#1a1f36}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--g);color:var(--t)}
+header{background:var(--b);color:var(--w);padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:17px}header small{color:var(--o)}
+nav{display:flex;gap:6px;overflow-x:auto;margin-top:8px}
+nav button{background:#fff2;color:#fff;border:0;border-radius:16px;padding:7px 12px;white-space:nowrap}
+nav button.on{background:var(--o);color:#000}
+main{padding:12px;max-width:760px;margin:auto}
+.card{background:var(--w);border-radius:10px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0002}
+input,select,textarea{width:100%;padding:10px;margin:5px 0;border:1px solid #ccd;border-radius:8px;font-size:15px}
+.btn{background:var(--b);color:#fff;border:0;border-radius:8px;padding:10px 14px;margin:3px 0;font-size:15px}
+.btn.o{background:var(--o);color:#000}.btn.r{background:#b3261e}
+.price{color:var(--b);font-weight:700}.tag{background:var(--o);color:#000;border-radius:8px;padding:1px 7px;font-size:12px}
+.hero{background:linear-gradient(135deg,var(--b),#0d2570);color:#fff;border-radius:12px;padding:22px;text-align:center}
+.hero h2{margin:0 0 6px}.hero p{color:var(--o);margin:0}
+img.p{width:100%;max-height:200px;object-fit:cover;border-radius:8px}
+footer{text-align:center;font-size:12px;padding:16px;color:#667}
+#msg{position:fixed;bottom:10px;left:10px;right:10px;background:#000d;color:#fff;padding:10px;border-radius:8px;display:none;z-index:9}
+</style></head><body>
+<header><h1>SinAb & VbS MarketP <small>· Le marché des opportunités</small></h1><nav id="nav"></nav></header>
+<main id="app">Chargement…</main>
+<footer>© SinAb & VbS MarketP · Ouagadougou, Burkina Faso<br>Tél / WhatsApp : +226 65 58 62 56<br><a href="#" onclick="go('contact');return false">Contact</a> · <a href="#" onclick="go('legal');return false">Informations légales</a></footer>
+<div id="msg"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient("https://ldiubhhbuegqlpajfnkq.supabase.co","sb_publishable_9Fdt0zHOBVltDJQ1dKJZKQ_NQM_Vg6y");
+let DIP=null;
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();DIP=e;nav()});
+async function install(){if(DIP){DIP.prompt();DIP=null;nav()}}
+let U=null,P=null,CATS=[],page="home";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function say(t){const m=$("msg");m.textContent=t;m.style.display="block";setTimeout(()=>m.style.display="none",4500)}
+let last=0;function slow(){if(Date.now()-last<3000){say("Patientez quelques secondes.");return true}last=Date.now();return false}
+document.addEventListener("input",e=>{if(e.target.tagName==="INPUT"&&e.target.type==="text")e.target.maxLength=200;if(e.target.tagName==="TEXTAREA")e.target.maxLength=2000});
+function err(e){say("Erreur : "+(e&&e.message||e));console.error(e)}
+const val=id=>($(id)||{}).value||"";
+async function init(){
+ const{data:{session}}=await sb.auth.getSession();U=session?.user||null;
+ if(U){const r=await sb.from("profiles").select("*").eq("id",U.id).maybeSingle();P=r.data}
+ const c=await sb.from("categories").select("*");CATS=c.data||[];
+ sb.auth.onAuthStateChange((e,s)=>{if(e==="PASSWORD_RECOVERY")go("reset")});
+ go("home")}
+function nav(){
+ const l=[["home","Accueil"],["market","Marché"],["stores","Boutiques"],["network","Réseau"],["contact","Contact"]];
+ if(U){l.push(["me","Mon espace"]);if(P?.role==="admin")l.push(["admin","Admin"]);l.push(["out","Sortir"])}else l.push(["login","Connexion"],["signup","Inscription"]);if(DIP)l.push(["install","📲 Installer"]);
+ $("nav").innerHTML=l.map(([k,t])=>`<button class="${k===page?"on":""}" onclick="go('${k}')">${t}</button>`).join("")}
+async function go(p,a){if(p==="install"){install();return}page=p;nav();scrollTo(0,0);
+ try{if(p==="out"){await sb.auth.signOut();U=P=null;return go("home")}
+ $("app").innerHTML=await V[p](a)}catch(e){err(e);$("app").innerHTML="<div class='card'>Une erreur est survenue. Réessayez.</div>"}}
+const need=()=>U?null:"<div class='card'>Veuillez vous <a href='#' onclick=\"go('login')\">connecter</a>.</div>";
+const catSel=(id,all)=>`<select id="${id}">${all?"<option value=''>Toutes les catégories</option>":""}${CATS.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select>`;
+function prodCard(p){const im=Array.isArray(p.images)&&p.images[0];
+ return `<div class="card" onclick="go('product','${p.id}')">${im?`<img class="p" src="${esc(im)}">`:""}<b>${esc(p.title||p.name)}</b><br><span class="price">${p.price!=null?esc(p.price)+" FCFA":"Prix à discuter"}</span> ${p.condition?`<span class="tag">${esc(p.condition)}</span>`:""}</div>`}
+const V={
+home:async()=>{const r=await sb.from("products").select("*").order("created_at",{ascending:false}).limit(6);
+ return `<div class="hero"><h2>SinAb & VbS MarketP</h2><p>Le marché des opportunités</p></div>
+ <h3>Dernières annonces</h3>${(r.data||[]).map(prodCard).join("")||"<div class='card'>Aucune annonce pour l'instant.</div>"}`},
+market:async()=>`<div class="card"><input id="q" placeholder="Rechercher…">${catSel("cf",1)}
+ <select id="so"><option value="new">Plus récents</option><option value="asc">Prix croissant</option><option value="desc">Prix décroissant</option></select>
+ <button class="btn" onclick="search()">Chercher</button></div><div id="res">${await searchHTML()}</div>`,
+product:async id=>{const{data:p}=await sb.from("products").select("*").eq("id",id).maybeSingle();if(!p)return"<div class='card'>Annonce introuvable.</div>";
+ const st=p.store_id?(await sb.from("stores").select("*").eq("id",p.store_id).maybeSingle()).data:null;
+ const wa=(st?.whatsapp||"").replace(/\D/g,"");
+ sb.from("products").update({views:(p.views||0)+1}).eq("id",id).then(()=>{});
+ return `<div class="card">${(p.images||[]).map(i=>`<img class="p" src="${esc(i)}">`).join("")}<h3>${esc(p.title||p.name)}</h3>
+ <div class="price">${p.price!=null?esc(p.price)+" FCFA":"Prix à discuter"}</div><p>${esc(p.description)}</p>${st?`<p>Boutique : <b>${esc(st.name)}</b></p>`:""}
+ ${wa?`<a class="btn o" style="display:block;text-align:center;text-decoration:none" href="https://wa.me/${wa}?text=${encodeURIComponent("Bonjour, je suis intéressé par : "+(p.title||""))}">Contacter sur WhatsApp</a>`:""}
+ <h4>Demande de contact</h4><input id="rn" placeholder="Votre nom"><input id="rc" placeholder="Téléphone ou e-mail"><textarea id="rm" placeholder="Message"></textarea>
+ <button class="btn" onclick="contact('${p.id}')">Envoyer</button>
+ <h4>Signaler</h4><input id="rp" placeholder="Motif du signalement"><button class="btn r" onclick="report('${p.id}')">Signaler cette annonce</button></div>`},
+stores:async()=>{const{data}=await sb.from("stores").select("*").order("created_at",{ascending:false});
+ return (data||[]).map(s=>`<div class="card"><b>${esc(s.name)}</b> ${s.is_featured?"<span class='tag'>★ En vedette</span>":""}<br>${esc(s.description)}<br><button class="btn" onclick="storeProds('${s.id}')">Voir les produits</button></div>`).join("")||"<div class='card'>Aucune boutique validée.</div>"},
+contact:()=>`<div class="card"><h3>Nous contacter</h3><p>📍 Ouagadougou, Burkina Faso</p><p>📞 +226 65 58 62 56</p>
+ <a class="btn o" style="display:block;text-align:center;text-decoration:none" href="https://wa.me/22665586256">Écrire sur WhatsApp</a><a class="btn" style="display:block;text-align:center;text-decoration:none" href="tel:+22665586256">Appeler</a></div>`,
+legal:()=>`<div class="card"><h3>Informations légales</h3><p><b>Plateforme :</b> SinAb & VbS MarketP</p><p><b>Fondateur :</b> Vivien Wendpayangda SINA</p><p><b>Siège :</b> Ouagadougou, Burkina Faso</p><p><b>Contact :</b> +226 65 58 62 56</p>
+ <p>SinAb & VbS MarketP met en relation vendeurs et acheteurs. Les transactions se font entre les utilisateurs ; la plateforme n'est pas partie aux ventes. Les annonces illicites ou frauduleuses peuvent être signalées et supprimées.</p>
+ <p>Données personnelles : vos informations servent uniquement au fonctionnement du site et ne sont pas revendues.</p></div>`,
+login:()=>`<div class="card"><h3>Connexion</h3><input id="em" type="email" placeholder="E-mail"><input id="pw" type="password" placeholder="Mot de passe">
+ <button class="btn" onclick="login()">Se connecter</button><br><a href="#" onclick="forgot()">Mot de passe oublié ?</a></div>`,
+signup:()=>`<div class="card"><h3>Inscription</h3><input id="fn" placeholder="Nom complet"><input id="em" type="email" placeholder="E-mail"><input id="pw" type="password" placeholder="Mot de passe (8 caractères min.)">
+ <select id="ty"><option value="buyer">Acheteur</option><option value="seller">Vendeur</option></select><button class="btn" onclick="signup()">Créer mon compte</button></div>`,
+reset:()=>`<div class="card"><h3>Nouveau mot de passe</h3><input id="pw" type="password" placeholder="Nouveau mot de passe"><button class="btn" onclick="newpw()">Enregistrer</button></div>`,
+me:async()=>{const n=need();if(n)return n;
+ const ps=(await sb.from("products").select("*").eq("owner_id",U.id)).data||[];
+ const st=(await sb.from("stores").select("*").eq("owner_id",U.id)).data||[];
+ const cr=(await sb.from("connection_requests").select("*")).data||[];
+ return `<div class="card"><h3>Mon profil</h3><input id="pn" value="${esc(P?.full_name)}" placeholder="Nom complet"><input id="pwa" value="${esc(P?.whatsapp)}" placeholder="WhatsApp (ex : 22670000000)">
+ <button class="btn" onclick="saveProfile()">Enregistrer</button></div>
+ <div class="card"><h3>Ma boutique</h3>${st.map(s=>`<p><b>${esc(s.name)}</b> — statut : ${esc(s.status)}</p>`).join("")}
+ <input id="sn" placeholder="Nom de la boutique"><textarea id="sd" placeholder="Description"></textarea><input id="sw" placeholder="WhatsApp de la boutique">
+ <button class="btn" onclick="newStore()">Créer une boutique</button></div>
+ <div class="card"><h3>Nouvelle annonce</h3><input id="pt" placeholder="Titre"><input id="pp" type="number" placeholder="Prix (FCFA)"><textarea id="pd" placeholder="Description"></textarea>
+ ${catSel("pc")}<select id="pk"><option>neuf</option><option>occasion</option></select>
+ <select id="ps">${st.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select><input id="pi" type="file" accept="image/jpeg,image/png,image/webp">
+ <button class="btn o" onclick="newProd()">Publier</button></div>
+ <div class="card"><h3>Mes annonces</h3>${ps.map(p=>`<p>${esc(p.title)} <button class="btn r" onclick="del('products','${p.id}')">Supprimer</button></p>`).join("")||"Aucune."}</div>
+ <div class="card"><h3>Demandes de contact reçues</h3>${cr.map(c=>`<p><b>${esc(c.requester_name)}</b> (${esc(c.requester_contact)}) : ${esc(c.message)}</p>`).join("")||"Aucune."}</div>`},
+network:async()=>{const{data}=await sb.from("opportunities").select("*").order("created_at",{ascending:false});
+ return `<div class="card"><h3>Réseau commercial</h3>${U?`<input id="ot" placeholder="Titre de l'opportunité"><textarea id="od" placeholder="Détails"></textarea><button class="btn o" onclick="newOpp()">Publier</button>`:"Connectez-vous pour publier."}</div>`+
+ (data||[]).map(o=>`<div class="card"><b>${esc(o.title)}</b><p>${esc(o.description)}</p>${U?`<input id="r${o.id}" placeholder="Votre réponse"><button class="btn" onclick="respond('${o.id}')">Répondre</button>`:""}</div>`).join("")},
+admin:async()=>{if(P?.role!=="admin")return"<div class='card'>Accès refusé.</div>";
+ const cnt=async t=>(await sb.from(t).select("*",{count:"exact",head:true})).count;
+ const[u,s,p,r]=await Promise.all([cnt("profiles"),cnt("stores"),cnt("products"),cnt("reports")]);
+ const st=(await sb.from("stores").select("*")).data||[],rp=(await sb.from("reports").select("*")).data||[],us=(await sb.from("profiles").select("*")).data||[];
+ return `<div class="card"><h3>Statistiques</h3>Utilisateurs : ${u} · Boutiques : ${s} · Annonces : ${p} · Signalements : ${r}</div>
+ <div class="card"><h3>Boutiques</h3>${st.map(x=>`<p><b>${esc(x.name)}</b> (${esc(x.status)})<br><button class="btn" onclick="upd('stores','${x.id}',{status:'approved'})">Valider</button> <button class="btn o" onclick="upd('stores','${x.id}',{is_featured:true})">Vedette</button> <button class="btn r" onclick="upd('stores','${x.id}',{status:'rejected'})">Refuser</button></p>`).join("")}</div>
+ <div class="card"><h3>Signalements</h3>${rp.map(x=>`<p>${esc(x.reason||x.message)} <button class="btn r" onclick="del('products','${x.product_id}')">Supprimer l'annonce</button></p>`).join("")||"Aucun."}</div>
+ <div class="card"><h3>Utilisateurs</h3>${us.map(x=>`<p>${esc(x.full_name||x.id)} — ${esc(x.role)} / ${esc(x.status)} <button class="btn r" onclick="upd('profiles','${x.id}',{status:'suspended'})">Suspendre</button></p>`).join("")}</div>
+ <div class="card"><h3>Catégories</h3><input id="cn" placeholder="Nouvelle catégorie"><button class="btn" onclick="newCat()">Ajouter</button></div>`}};
+async function searchHTML(){let q=sb.from("products").select("*");
+ const t=val("q"),c=val("cf"),s=val("so");if(t)q=q.ilike("title","%"+t+"%");if(c)q=q.eq("category_id",c);
+ q=s==="asc"?q.order("price",{ascending:true}):s==="desc"?q.order("price",{ascending:false}):q.order("created_at",{ascending:false});
+ const{data,error}=await q;if(error)throw error;return (data||[]).map(prodCard).join("")||"<div class='card'>Aucun résultat.</div>"}
+async function search(){try{$("res").innerHTML=await searchHTML()}catch(e){err(e)}}
+async function storeProds(id){const{data}=await sb.from("products").select("*").eq("store_id",id);$("app").innerHTML=(data||[]).map(prodCard).join("")||"<div class='card'>Aucun produit.</div>"}
+async function login(){if(slow())return;const{error}=await sb.auth.signInWithPassword({email:val("em"),password:val("pw")});if(error)return err(error);await init()}
+async function signup(){if(slow())return;if(val("pw").length<8)return say("Mot de passe : 8 caractères minimum.");const{error}=await sb.auth.signUp({email:val("em"),password:val("pw"),options:{data:{full_name:val("fn"),account_type:val("ty")},emailRedirectTo:location.origin}});if(error)return err(error);say("Compte créé. Vérifiez votre e-mail si demandé, puis connectez-vous.");go("login")}
+async function forgot(){if(!val("em"))return say("Entrez votre e-mail d'abord.");const{error}=await sb.auth.resetPasswordForEmail(val("em"),{redirectTo:location.origin});error?err(error):say("E-mail envoyé.")}
+async function newpw(){const{error}=await sb.auth.updateUser({password:val("pw")});error?err(error):(say("Mot de passe changé."),go("me"))}
+async function saveProfile(){const{error}=await sb.from("profiles").update({full_name:val("pn"),whatsapp:val("pwa")}).eq("id",U.id);error?err(error):say("Profil enregistré.")}
+async function newStore(){if(slow())return;const{error}=await sb.from("stores").insert({owner_id:U.id,name:val("sn"),description:val("sd"),whatsapp:val("sw")});error?err(error):(say("Boutique envoyée pour validation."),go("me"))}
+async function newProd(){if(slow())return;let images=[];const f=$("pi").files[0];
+ if(f){if(f.size>2097152)return say("Image trop lourde (2 Mo max).");const path=U.id+"/"+Date.now()+"-"+f.name.replace(/[^\w.]/g,"_");
+  const u=await sb.storage.from("media").upload(path,f);if(u.error)return err(u.error);images=[sb.storage.from("media").getPublicUrl(path).data.publicUrl]}
+ const{error}=await sb.from("products").insert({owner_id:U.id,store_id:val("ps")||null,title:val("pt"),price:val("pp")||null,description:val("pd"),category_id:val("pc")||null,condition:val("pk"),images});
+ error?err(error):(say("Annonce publiée (visible après validation de la boutique)."),go("me"))}
+async function contact(id){if(slow())return;const{error}=await sb.from("connection_requests").insert({product_id:id,requester_name:val("rn"),requester_contact:val("rc"),message:val("rm")});error?err(error):say("Demande envoyée.")}
+async function report(id){if(slow())return;const{error}=await sb.from("reports").insert({product_id:id,reporter_id:U?.id||null,reason:val("rp")});error?err(error):say("Merci, signalement envoyé.")}
+async function newOpp(){if(slow())return;const{error}=await sb.from("opportunities").insert({owner_id:U.id,title:val("ot"),description:val("od")});error?err(error):go("network")}
+async function respond(id){if(slow())return;const{error}=await sb.from("opportunity_responses").insert({opportunity_id:id,responder_id:U.id,message:val("r"+id)});error?err(error):say("Réponse envoyée.")}
+async function upd(t,id,o){const{error}=await sb.from(t).update(o).eq("id",id);error?err(error):go(page)}
+async function del(t,id){if(!confirm("Supprimer ?"))return;const{error}=await sb.from(t).delete().eq("id",id);error?err(error):go(page)}
+async function newCat(){const{error}=await sb.from("categories").insert({name:val("cn")});error?err(error):init()}
+init();
+</script></body></html>

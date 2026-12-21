@@ -29,8 +29,10 @@ footer{text-align:center;font-size:12px;padding:16px;color:#667}
 <footer>© SinAb & VbS MarketP · Ouagadougou, Burkina Faso<br>Tél / WhatsApp : +226 65 58 62 56<br><a href="#" onclick="go('contact');return false">Contact</a> · <a href="#" onclick="go('legal');return false">Informations légales</a></footer>
 <div id="msg"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>')</script>
 <script>
-const sb=supabase.createClient("https://ldiubhhbuegqlpajfnkq.supabase.co","sb_publishable_9Fdt0zHOBVltDJQ1dKJZKQ_NQM_Vg6y");
+addEventListener("error",e=>{const a=document.getElementById("app");if(a&&/Chargement/.test(a.textContent))a.innerHTML="<div class='card'>Erreur : "+String(e.message).replace(/</g,"&lt;")+"</div>"});
+const sb=window.supabase?supabase.createClient("https://ldiubhhbuegqlpajfnkq.supabase.co","sb_publishable_9Fdt0zHOBVltDJQ1dKJZKQ_NQM_Vg6y"):null;
 let DIP=null;
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();DIP=e;nav()});
@@ -44,9 +46,10 @@ document.addEventListener("input",e=>{if(e.target.tagName==="INPUT"&&e.target.ty
 function err(e){say("Erreur : "+(e&&e.message||e));console.error(e)}
 const val=id=>($(id)||{}).value||"";
 async function init(){
- const{data:{session}}=await sb.auth.getSession();U=session?.user||null;
- if(U){const r=await sb.from("profiles").select("*").eq("id",U.id).maybeSingle();P=r.data}
- const c=await sb.from("categories").select("*");CATS=c.data||[];
+ if(!sb){$("app").innerHTML="<div class='card'>Impossible de charger la connexion (Supabase). Vérifiez votre internet et rechargez la page.</div>";nav();return}
+ try{const{data:{session}}=await sb.auth.getSession();U=session?.user||null;
+ if(U){const r=await sb.from("profiles").select("*").eq("id",U.id).maybeSingle();P=r.data}}catch(e){err(e)}
+ try{const c=await sb.from("categories").select("*");CATS=c.data||[]}catch(e){err(e)}
  sb.auth.onAuthStateChange((e,s)=>{if(e==="PASSWORD_RECOVERY")go("reset")});
  go("home")}
 function nav(){
